@@ -1,0 +1,35 @@
+{
+  "id": "palette-tour",
+  "title": "色名巡游",
+  "note": "12 格白板。含中文色名、转义引号、缺末字预览与一次撤回。",
+  "cells": 12,
+  "seed": 20261209,
+  "steps": [
+    { "kind": "propose", "frame": 0, "cell": 0, "name": "珊瑚红" },
+    { "kind": "propose", "frame": 0, "cell": 1, "name": "琥珀金" },
+    { "kind": "confirm", "frame": 0, "cells": ["珊瑚红", "琥珀金"] },
+
+    { "kind": "propose", "frame": 1, "cell": 2, "name": "松石绿" },
+    { "kind": "propose", "frame": 1, "cell": 3, "name": "黛" },
+    { "kind": "propose", "frame": 1, "cell": 3, "name": "黛蓝" },
+    { "kind": "confirm", "frame": 1, "cells": ["珊瑚红", "琥珀金", "松石绿", "黛蓝"] },
+
+    { "kind": "propose", "frame": 2, "cell": 4, "name": "月白" },
+    { "kind": "propose", "frame": 2, "cell": 5, "name": "朱砂\"红\"" },
+    { "kind": "confirm", "frame": 2, "cells": ["珊瑚红", "琥珀金", "松石绿", "黛蓝", "月白", "朱砂\"红\""] },
+
+    { "kind": "propose", "frame": 3, "cell": 6, "name": "石" },
+    { "kind": "withdraw", "frame": 3 },
+    { "kind": "propose", "frame": 3, "cell": 6, "name": "竹青" },
+    { "kind": "confirm", "frame": 3, "cells": ["珊瑚红", "琥珀金", "松石绿", "黛蓝", "月白", "朱砂\"红\"", "竹青"] },
+
+    { "kind": "propose", "frame": 4, "cell": 7, "name": "藤" },
+    { "kind": "propose", "frame": 4, "cell": 8, "name": "墨玉" },
+    { "kind": "confirm", "frame": 4, "cells": ["珊瑚红", "琥珀金", "松石绿", "黛蓝", "月白", "朱砂\"红\"", "竹青", "藤紫", "墨玉黑"] },
+
+    { "kind": "propose", "frame": 5, "cell": 9, "name": "琉璃黄" },
+    { "kind": "propose", "frame": 5, "cell": 10, "name": "胭脂" },
+    { "kind": "propose", "frame": 5, "cell": 11, "name": "霜灰" },
+    { "kind": "confirm", "frame": 5, "cells": ["珊瑚红", "琥珀金", "松石绿", "黛蓝", "月白", "朱砂\"红\"", "竹青", "藤紫", "墨玉黑", "琉璃黄", "胭脂", "霜灰"] }
+  ]
+}

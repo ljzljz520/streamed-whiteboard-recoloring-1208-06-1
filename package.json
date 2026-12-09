@@ -1,0 +1,16 @@
+{
+  "name": "inkframe-whiteboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive whiteboard that consumes incremental model recolour commands over a byte-split-tolerant stream.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "bench": "node bench/browser-bench.mjs",
+    "bench:2core": "taskset -c 0,1 node bench/browser-bench.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

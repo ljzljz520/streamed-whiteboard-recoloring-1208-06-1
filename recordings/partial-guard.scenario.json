@@ -1,0 +1,26 @@
+{
+  "id": "partial-guard",
+  "title": "缺末字守卫",
+  "note": "演示缺末字预览会被拒绝：同一条确认里含「珊」与「珊」的完整体，只有完整体生效。",
+  "cells": 12,
+  "seed": 20261210,
+  "steps": [
+    { "kind": "propose", "frame": 0, "cell": 0, "name": "珊" },
+    { "kind": "confirm", "frame": 0, "cells": ["珊"] },
+
+    { "kind": "propose", "frame": 1, "cell": 1, "name": "珊瑚" },
+    { "kind": "propose", "frame": 1, "cell": 2, "name": "珊瑚红" },
+    { "kind": "confirm", "frame": 1, "cells": ["珊瑚", "珊瑚红"] },
+
+    { "kind": "propose", "frame": 2, "cell": 3, "name": "石" },
+    { "kind": "propose", "frame": 2, "cell": 4, "name": "石青" },
+    { "kind": "propose", "frame": 2, "cell": 5, "name": "石绿" },
+    { "kind": "confirm", "frame": 2, "cells": ["石", "石青", "石绿"] },
+
+    { "kind": "propose", "frame": 3, "cell": 6, "name": "朱砂" },
+    { "kind": "withdraw", "frame": 3 },
+    { "kind": "propose", "frame": 3, "cell": 6, "name": "朱砂\"红\"" },
+    { "kind": "propose", "frame": 3, "cell": 7, "name": "朱砂" },
+    { "kind": "confirm", "frame": 3, "cells": ["珊瑚红", "珊瑚红", "珊瑚红", "石青", "石青", "石绿", "朱砂\"红\"", "朱砂"] }
+  ]
+}

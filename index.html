@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨绘白板 · 增量改色</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">墨</span>
+    <div class="titles">
+      <h1>墨绘白板</h1>
+      <p>接收模型的增量改色指令</p>
+    </div>
+  </div>
+  <div class="transport">
+    <label class="field">
+      <span>录制</span>
+      <select id="recording-select"></select>
+    </label>
+    <label class="field">
+      <span>速度</span>
+      <select id="speed-select">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </label>
+    <div class="buttons">
+      <button id="play" class="primary" type="button">播放</button>
+      <button id="pause" type="button" disabled>暂停</button>
+      <button id="step" type="button">单条</button>
+      <button id="reset" type="button">重置</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="pane board-pane" aria-labelledby="board-title">
+    <div class="pane-head">
+      <h2 id="board-title">白板</h2>
+      <span class="legend">
+        <span class="chip tentative-chip">暂定色</span>
+        <span class="chip committed-chip">已确认</span>
+      </span>
+    </div>
+    <div class="board" id="board" role="grid" aria-label="十二格色块"></div>
+    <div class="selection">
+      <span class="label">选中</span>
+      <span class="value" id="selection-value">—</span>
+      <span class="swatch" id="selection-swatch" aria-hidden="true"></span>
+    </div>
+  </section>
+
+  <section class="pane preview-pane" aria-labelledby="preview-title">
+    <div class="pane-head">
+      <h2 id="preview-title">暂定层</h2>
+      <span class="hint">模型提议、未确认</span>
+    </div>
+    <div class="layer" id="tentative-grid"></div>
+    <div class="preview-note" id="preview-note">暂无暂定改色</div>
+  </section>
+
+  <section class="pane canvas-pane" aria-labelledby="canvas-title">
+    <div class="pane-head">
+      <h2 id="canvas-title">已确认画布</h2>
+      <span class="hint">每次确认追加一帧</span>
+    </div>
+    <div class="canvas-strip" id="canvas-strip"></div>
+    <div class="canvas-current" id="canvas-current"></div>
+  </section>
+
+  <section class="pane events-pane" aria-labelledby="events-title">
+    <div class="pane-head">
+      <h2 id="events-title">事件流</h2>
+      <span class="hint" id="event-count">0 条</span>
+    </div>
+    <ol class="events" id="events" aria-live="polite"></ol>
+  </section>
+
+  <section class="pane palette-pane" aria-labelledby="palette-title">
+    <div class="pane-head">
+      <h2 id="palette-title">色板</h2>
+      <span class="hint">点选后写入选中色块</span>
+    </div>
+    <div class="palette" id="palette"></div>
+  </section>
+
+  <section class="pane stream-pane" aria-labelledby="stream-title">
+    <div class="pane-head">
+      <h2 id="stream-title">录制流</h2>
+      <span class="hint" id="stream-meta">—</span>
+    </div>
+    <div class="stream-bar">
+      <span id="stream-progress-label">0 / 0</span>
+      <div class="meter"><span id="stream-progress"></span></div>
+    </div>
+    <pre class="stream" id="stream" aria-live="off"></pre>
+    <div class="delivery-pick">
+      <span class="label">投递</span>
+      <span class="value" id="delivery-label">整段</span>
+    </div>
+    <div class="selfcheck">
+      <button id="selfcheck" type="button">全断点自检</button>
+      <span id="selfcheck-result" class="selfcheck-result">整段 / 逐字节 / 每个单一断点</span>
+    </div>
+  </section>
+</main>
+
+<footer class="statusbar">
+  <span id="status">就绪</span>
+  <span id="stats" class="stats"></span>
+</footer>
+
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
