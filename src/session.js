@@ -78,6 +78,13 @@ export class Session {
         this.summary = p;
         this._emit({ type: EVENT.SUMMARY, summary: p });
         break;
+      case 's':
+      case 'w':
+      case 'm':
+        // Print sample-ticket protocol records are folded by PrintShop; the
+        // whiteboard Session has no canvas transition for them and must not
+        // report them as malformed.
+        break;
       default:
         this._emit({ type: EVENT.MALFORMED, head: rec.head, why: 'unknown-kind' });
     }

@@ -19,6 +19,7 @@ export const PALETTE = Object.freeze([
   { id: 11, name: '霜灰', hex: '#a7b0b8', ink: '#1c252b' },
   { id: 12, name: '石青', hex: '#4f7fa8', ink: '#ffffff' },
   { id: 13, name: '石绿', hex: '#6f9a7c', ink: '#1b2415' },
+  { id: 14, name: '湖蓝', hex: '#3d7ea6', ink: '#ffffff' },
 ]);
 
 export const COLS = 4;

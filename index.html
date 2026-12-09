@@ -82,6 +82,64 @@
     <ol class="events" id="events" aria-live="polite"></ol>
   </section>
 
+  <section class="pane print-pane" aria-labelledby="print-title">
+    <div class="pane-head">
+      <h2 id="print-title">印刷样票 · 作者 / 板号 / 版次签领</h2>
+      <span class="hint">只有已确认色块出单 · 两位作者同名同板也按席位隔离</span>
+    </div>
+    <div class="print-grid">
+      <div class="print-col print-tickets-col">
+        <div class="print-summary">
+          <span class="balance-badge">色纸余额 <strong id="print-balance">—</strong> / 库存 <span id="print-stock">—</span></span>
+          <span class="balance-badge" id="print-ticket-count">样票 0</span>
+          <span class="balance-badge voucher-badge" id="print-voucher-count">冲销凭据 0</span>
+        </div>
+        <div class="ticket-table" id="print-tickets" aria-live="polite"></div>
+      </div>
+
+      <div class="print-col">
+        <div class="card print-form">
+          <h3>作者发起送样</h3>
+          <label class="field">
+            <span>作者席位</span>
+            <select id="print-author"></select>
+          </label>
+          <label class="field">
+            <span>已确认板号 · 色值</span>
+            <select id="print-plate"></select>
+          </label>
+          <label class="field">
+            <span>版次</span>
+            <input id="print-edition" type="number" min="1" max="999" step="1" value="1">
+          </label>
+          <button id="print-submit" class="primary" type="button">发起送样</button>
+          <span id="print-feedback" class="print-feedback">选择已确认色块后发起；重复版次不会多耗色纸。</span>
+        </div>
+        <div class="card print-actions">
+          <button id="print-reconnect" type="button">重连两席 · 逐项核验底簿</button>
+          <span id="print-reconnect-result" class="selfcheck-result">重建底簿并逐项比对</span>
+          <button id="print-matrix-selfcheck" type="button">印刷严测自检 · 双作者全字节切分交错</button>
+          <span id="print-matrix-result" class="selfcheck-result">148,176 个切分变体</span>
+        </div>
+      </div>
+
+      <div class="print-col">
+        <div class="card seats-card">
+          <h3>两席实物签单（确认事件顺序）</h3>
+          <div id="print-seats" class="seat-sheets"></div>
+        </div>
+        <div class="card vouchers-card">
+          <h3>冲销凭据</h3>
+          <ul class="voucher-list" id="print-vouchers"></ul>
+        </div>
+        <div class="card ledger-card">
+          <h3>独立底簿 · 最近事件</h3>
+          <ol class="ledger-list" id="print-ledger"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="pane palette-pane" aria-labelledby="palette-title">
     <div class="pane-head">
       <h2 id="palette-title">色板</h2>

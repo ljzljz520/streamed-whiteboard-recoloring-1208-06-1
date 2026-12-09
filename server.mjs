@@ -22,6 +22,9 @@ const RECORDINGS = [
   { id: 'partial-guard', title: '缺末字守卫', delivery: 'whole', scenario: 'partial-guard' },
   { id: 'partial-guard-bytes', title: '缺末字守卫 · 逐字节', delivery: 'bytewise', scenario: 'partial-guard' },
   { id: 'partial-guard-split', title: '缺末字守卫 · 单断点', delivery: 'split', scenario: 'partial-guard' },
+  { id: 'print-two-authors', title: '双作者湖蓝样票', delivery: 'whole', scenario: 'print-two-authors' },
+  { id: 'print-two-authors-bytes', title: '双作者湖蓝样票 · 逐字节', delivery: 'bytewise', scenario: 'print-two-authors' },
+  { id: 'print-two-authors-split', title: '双作者湖蓝样票 · 单断点', delivery: 'split', scenario: 'print-two-authors' },
 ];
 
 const compiledCache = new Map();
@@ -47,8 +50,14 @@ function sendJson(res, value, status = 200) {
 async function listRecordings() {
   const out = [];
   for (const rec of RECORDINGS) {
-    const { records } = await compiled(rec.scenario);
-    out.push({ ...rec, scenario: undefined, records: records.length });
+    const { records, scenario } = await compiled(rec.scenario);
+    out.push({
+      ...rec,
+      scenario: undefined,
+      records: records.length,
+      paperStock: scenario.paperStock ?? null,
+      authors: Array.isArray(scenario.authors) ? scenario.authors : null,
+    });
   }
   return out;
 }

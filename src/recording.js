@@ -41,6 +41,26 @@ export function compileRecording(scenario) {
       push('x', { frame: step.frame }, {}, { frame: step.frame });
     } else if (step.kind === 'confirm') {
       push('k', { frame: step.frame }, { cells: step.cells }, { frame: step.frame, cells: step.cells });
+    } else if (step.kind === 'submit') {
+      push('s', { author: step.author, plate: step.plate, edition: step.edition }, {
+        rid: step.rid ?? `${step.author}-s-${step.plate}-${step.edition}`,
+        name: step.name,
+        hex: step.hex,
+      }, {
+        kind: 'submit', author: step.author, plate: step.plate, edition: step.edition,
+        name: step.name, hex: step.hex,
+      });
+    } else if (step.kind === 'print-withdraw') {
+      push('w', { author: step.author, plate: step.plate, edition: step.edition }, {
+        rid: step.rid ?? `${step.author}-w-${step.plate}-${step.edition}`,
+      }, {
+        kind: 'print-withdraw', author: step.author, plate: step.plate, edition: step.edition,
+      });
+    } else if (step.kind === 'message') {
+      push('m', { author: step.author }, {
+        rid: step.rid ?? `${step.author}-m-${seq}`,
+        text: step.text ?? '',
+      }, { kind: 'message', author: step.author, text: step.text ?? '' });
     } else {
       throw new Error(`unknown step kind: ${step.kind}`);
     }

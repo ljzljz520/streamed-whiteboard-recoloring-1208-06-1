@@ -12,6 +12,9 @@
 import { RecordReader } from './reader.js';
 import { Session, EVENT } from './session.js';
 import { PALETTE, COLS, ROWS, CELL_COUNT, resolveName } from './palette.js';
+import { PrintShop, AUTHOR_SEATS } from './printshop.js';
+import { runTwoAuthorMatrix, buildPrintFixture } from './print-matrix.js';
+import { headFor } from './wire.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,6 +27,8 @@ const state = {
   run: null,
   session: null,
   reader: null,
+  printShop: null,
+  printSeq: 0,
   recordsSeen: 0,
   paintQueued: false,
   streamText: '',
@@ -106,6 +111,15 @@ function wireControls() {
     state.speed = Number(e.target.value);
     if (state.run) state.run.speed = state.speed;
   });
+  $('print-submit').addEventListener('click', () => submitManualPrint());
+  $('print-author').addEventListener('change', () => updateEditionSuggestion());
+  $('print-plate').addEventListener('change', () => updateEditionSuggestion());
+  $('print-reconnect').addEventListener('click', () => runPrintReconnect());
+  $('print-matrix-selfcheck').addEventListener('click', () => runPrintMatrixSelfCheck());
+  $('print-tickets').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (btn) handlePrintAction(btn.dataset.action, btn.dataset.key);
+  });
 }
 
 function selectCell(index) {
@@ -129,8 +143,14 @@ function applyUserColor(entry) {
   state.localFrame += 1;
   const frame = 90 + state.localFrame;
   const seq = String(state.localFrame % 100).padStart(2, '0');
-  state.session.apply({ head: `p.${frame}.${seq}.${cell}`, payload: { name: entry.name }, malformed: false });
-  state.session.apply({ head: `k.${frame}.${seq}`, payload: { cells: currentCanvasNames(cell, entry.name) }, malformed: false });
+  const proposeRec = { head: `p.${frame}.${seq}.${cell}`, payload: { name: entry.name }, malformed: false };
+  const confirmRec = { head: `k.${frame}.${seq}`, payload: { cells: currentCanvasNames(cell, entry.name) }, malformed: false };
+  state.session.apply(proposeRec);
+  state.session.apply(confirmRec);
+  // The operator's palette pick also settles the plate in the independent
+  // print book, so a manual 送样 can reference the freshly confirmed colour.
+  state.printShop?.apply(proposeRec);
+  state.printShop?.apply(confirmRec);
   state.followLatest = true;
   state.currentCanvas = null;
   paintAll();
@@ -157,10 +177,25 @@ async function resetRun() {
     return;
   }
 
+  const meta = state.scenarios.find((s) => s.id === id) ?? {};
   state.session = new Session();
   state.session.onEvent(() => schedulePaint());
+  state.printShop = new PrintShop({
+    paperStock: Number.isFinite(meta.paperStock) ? meta.paperStock : 64,
+    authors: Array.isArray(meta.authors) && meta.authors.length ? meta.authors : AUTHOR_SEATS,
+  });
+  state.printShop.onEvent(() => schedulePaint());
+  state.printSeq = 0;
+  $('print-feedback').textContent = '选择已确认色块后发起；重复版次不会多耗色纸。';
+  $('print-feedback').className = 'print-feedback';
+  $('print-reconnect-result').textContent = '重建底簿并逐项比对';
+  $('print-reconnect-result').className = 'selfcheck-result';
+  $('print-matrix-result').textContent = '148,176 个切分变体';
+  $('print-matrix-result').className = 'selfcheck-result';
+  $('print-matrix-selfcheck').disabled = false;
   state.reader = new RecordReader((rec) => {
     state.session.apply(rec);
+    state.printShop.apply(rec);
     state.recordsSeen += 1;
   });
 
@@ -343,6 +378,7 @@ function paintAll() {
     renderEvents();
     renderStream();
     renderStats();
+    renderPrintShop();
     if (state.run) updateProgress(state.run);
   });
 }
@@ -549,6 +585,259 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
+// ---------------------------------------------------------------------------
+// Print sample ticket shop (印刷样票面板)
+// ---------------------------------------------------------------------------
+
+const PRINT_STATUS_LABEL = {
+  reserved: '待锁定',
+  locked: '锁定待签',
+  signed: '已签走',
+  cancelled: '已取消',
+  reversed: '已冲销',
+};
+
+const PRINT_LEDGER_LABEL = {
+  'confirmed-frame': '确认帧色块',
+  'confirmed-blocks': '登记色板',
+  'submit-accepted': '送样受理',
+  'submit-rejected': '送样拒绝',
+  'submit-duplicate': '送样重复',
+  'ticket-cancelled': '取消预约',
+  'withdraw-miss': '撤回无单',
+  'withdraw-noop': '撤回幂等',
+  'ticket-locked': '锁定待签',
+  'ticket-signed': '落签',
+  'reversal-voucher': '冲销凭据',
+  'record-duplicate': '记录去重',
+  'record-ignored': '忽略碎片',
+  message: '作者留言',
+};
+
+function nextPrintSeq() {
+  state.printSeq += 1;
+  return state.printSeq;
+}
+
+function printFeedback(text, ok = null) {
+  const el = $('print-feedback');
+  el.textContent = text;
+  el.className = `print-feedback${ok === true ? ' ok' : ok === false ? ' bad' : ''}`;
+}
+
+function renderPrintShop() {
+  const shop = state.printShop;
+  const host = $('print-tickets');
+  if (!shop) {
+    host.innerHTML = '<p class="print-empty">印刷底簿尚未初始化。</p>';
+    return;
+  }
+  const snap = shop.snapshot();
+  $('print-balance').textContent = String(snap.balance);
+  $('print-stock').textContent = String(snap.paperStock);
+  $('print-ticket-count').textContent = `样票 ${snap.tickets.length}`;
+  $('print-voucher-count').textContent = `冲销凭据 ${snap.vouchers.length}`;
+
+  syncPrintForm(shop);
+
+  host.innerHTML = snap.tickets.length
+    ? snap.tickets.map(ticketRowHtml).join('')
+    : '<p class="print-empty">还没有样票：播放「双作者湖蓝样票」录制，或在右侧用已确认色块发起送样。</p>';
+
+  $('print-seats').innerHTML = snap.seats.map((seat) => `
+    <div class="seat-sheet">
+      <div class="seat-head">
+        <span class="seat-name">${escapeHtml(seat.name)}</span>
+        <span class="seat-count">${seat.signings.length} 单实物签单</span>
+      </div>
+      <ol class="sign-list">
+        ${seat.signings.length
+          ? seat.signings.map((s) => `
+            <li class="${s.reversalId ? 'reversed' : ''}">
+              <span class="sign-key">${escapeHtml(s.author)} · 板${s.plate} · 第${s.edition}版</span>
+              <span class="sign-color"><i style="background:${s.hex}"></i>${escapeHtml(s.name)}<code>${s.hex}</code></span>
+              <span class="sign-op">${escapeHtml(s.operator ?? '')}</span>
+              ${s.reversalId ? `<span class="rev-tag">冲销 ${escapeHtml(s.reversalId)}</span>` : ''}
+            </li>`).join('')
+          : '<li class="sign-empty">暂无实物签单</li>'}
+      </ol>
+    </div>`).join('');
+
+  $('print-vouchers').innerHTML = snap.vouchers.length
+    ? snap.vouchers.map((v) => `
+      <li><code>${escapeHtml(v.id)}</code> · ${escapeHtml(v.authorName)} 板${v.plate} 第${v.edition}版 · ${escapeHtml(v.name)} <code>${v.hex}</code></li>
+    `).join('')
+    : '<li class="voucher-empty">暂无冲销凭据（已签走的样票撤回时才开一张）</li>';
+
+  const recent = shop.ledger.slice(-12).reverse();
+  $('print-ledger').innerHTML = recent.length
+    ? recent.map((ev) => `
+      <li>
+        <span class="led-seq">#${ev.seq}</span>
+        <span class="led-type">${escapeHtml(PRINT_LEDGER_LABEL[ev.type] ?? ev.type)}</span>
+        <span class="led-key" title="${escapeHtml(ledgerEventKey(ev))}">${escapeHtml(ledgerEventKey(ev))}</span>
+      </li>`).join('')
+    : '<li class="voucher-empty">底簿暂无已确认事件</li>';
+}
+
+function ticketRowHtml(t) {
+  const actions = [];
+  if (t.status === 'reserved') {
+    actions.push(`<button type="button" data-action="lock" data-key="${t.key}">锁定</button>`);
+    actions.push(`<button type="button" class="danger-ghost" data-action="withdraw" data-key="${t.key}">作者撤回</button>`);
+  } else if (t.status === 'locked') {
+    actions.push(`<button type="button" class="primary" data-action="sign" data-key="${t.key}">签领</button>`);
+    actions.push(`<button type="button" class="danger-ghost" data-action="withdraw" data-key="${t.key}">作者撤回</button>`);
+  } else if (t.status === 'signed') {
+    actions.push(`<button type="button" class="danger-ghost" data-action="withdraw" data-key="${t.key}" title="纸已签走：仅产生一张冲销凭据">撤回冲销</button>`);
+  }
+  return `
+    <article class="ticket-row status-${t.status}" data-key="${t.key}">
+      <div class="ticket-main">
+        <span class="ticket-author">${escapeHtml(t.authorName)}<em>${escapeHtml(t.author)}</em></span>
+        <span class="ticket-plate">板号 ${t.plate}</span>
+        <span class="ticket-swatch" style="background:${t.hex}" aria-hidden="true"></span>
+        <span class="ticket-color">${escapeHtml(t.name)}<code>${t.hex}</code></span>
+        <span class="ticket-edition">第 ${t.edition} 版</span>
+        <span class="ticket-status badge-${t.status}">${PRINT_STATUS_LABEL[t.status] ?? t.status}</span>
+      </div>
+      <div class="ticket-actions">${actions.join('')}</div>
+    </article>`;
+}
+
+function ledgerEventKey(ev) {
+  const base = ev.key ?? ev.head ?? '';
+  return ev.reason ? `${base} · ${ev.reason}` : String(base);
+}
+
+/** Rebuild the form selects only when their option set changed; keep focus/value. */
+function syncPrintForm(shop) {
+  const authorSel = $('print-author');
+  const authorSig = shop.authors.map((a) => a.id).join(',');
+  if (authorSel.dataset.sig !== authorSig) {
+    authorSel.dataset.sig = authorSig;
+    authorSel.innerHTML = shop.authors
+      .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}（${escapeHtml(a.id)} 席）</option>`)
+      .join('');
+  }
+
+  const plateSel = $('print-plate');
+  const blocks = shop.snapshot().blocks;
+  const plateSig = blocks.map((b) => `${b.plate}:${b.name}:${b.hex}`).join('|');
+  if (plateSel.dataset.sig !== plateSig) {
+    const previous = plateSel.value;
+    plateSel.dataset.sig = plateSig;
+    plateSel.innerHTML = blocks.length
+      ? blocks.map((b) => `<option value="${b.plate}">板 ${b.plate} · ${escapeHtml(b.name)} ${b.hex}</option>`).join('')
+      : '<option value="">（暂无已确认色块）</option>';
+    if (previous && [...plateSel.options].some((o) => o.value === previous)) plateSel.value = previous;
+    updateEditionSuggestion();
+  }
+}
+
+function updateEditionSuggestion() {
+  const shop = state.printShop;
+  if (!shop) return;
+  const author = $('print-author').value;
+  const plate = Number($('print-plate').value);
+  if (!author || !Number.isInteger(plate)) return;
+  let maxEdition = 0;
+  for (const t of shop.tickets.values()) {
+    if (t.author === author && t.plate === plate) maxEdition = Math.max(maxEdition, t.edition);
+  }
+  $('print-edition').value = String(maxEdition + 1);
+}
+
+function submitManualPrint() {
+  const shop = state.printShop;
+  if (!shop) return;
+  const author = $('print-author').value;
+  const plate = Number($('print-plate').value);
+  const edition = Math.max(1, Number($('print-edition').value) || 1);
+  const block = shop.blocks.get(plate);
+  if (!block) {
+    printFeedback(`板 ${plate} 还没有已确认色块：先在白板确认颜色，或播放双作者样票录制。`, false);
+    return;
+  }
+  const seq = nextPrintSeq();
+  const head = headFor('s', { author, plate, edition, seq });
+  const outcome = shop.apply({
+    head,
+    payload: { rid: `ui-s-${seq}-${author}-${plate}-${edition}`, name: block.name, hex: block.hex },
+    malformed: false,
+  });
+  if (outcome.outcome === 'accepted') {
+    printFeedback(`送样已受理：${shop.authors.find((a) => a.id === author)?.name ?? author} · 板${plate} · 第${edition}版 · ${block.name} ${block.hex}（色纸余额 ${shop.balance}）`, true);
+  } else if (outcome.outcome === 'duplicate') {
+    printFeedback(`版次 ${author}:${plate}:${edition} 已存在（${outcome.ticket?.status ?? '已有样票'}）：幂等去重，未多耗色纸。`, null);
+  } else {
+    printFeedback(`送样被拒绝：${outcome.reason ?? outcome.outcome}（预览/未落定颜色不出单）`, false);
+  }
+  updateEditionSuggestion();
+  paintAll();
+}
+
+function handlePrintAction(action, key) {
+  const shop = state.printShop;
+  if (!shop || !key) return;
+  const [author, plateRaw, editionRaw] = key.split(':');
+  const ref = { author, plate: Number(plateRaw), edition: Number(editionRaw) };
+  const seatName = shop.authors.find((a) => a.id === author)?.name ?? author;
+
+  if (action === 'lock') {
+    const r = shop.lock(ref, 'UI印刷员');
+    printFeedback(r.ok ? `已锁定 ${key}，等待印刷员签领。` : `锁定失败：${r.reason}`, r.ok);
+  } else if (action === 'sign') {
+    const r = shop.sign(ref, 'UI印刷员');
+    printFeedback(r.ok ? `已签领 ${key}：实物色纸落到${seatName}签单。` : `签领失败：${r.reason}`, r.ok);
+  } else if (action === 'withdraw') {
+    const seq = nextPrintSeq();
+    const head = headFor('w', { author, plate: ref.plate, edition: ref.edition, seq });
+    const outcome = shop.apply({
+      head,
+      payload: { rid: `ui-w-${seq}-${key}` },
+      malformed: false,
+    });
+    const messages = {
+      cancelled: `撤回 ${key}：尚未签走，只取消预约并释放一张色纸。`,
+      reversed: `撤回 ${key}：色纸已实际签走，仅生成一张冲销凭据 ${shop.vouchers.get(key)?.id ?? `RV-${key}`}。`,
+      duplicate: `撤回 ${key} 的重复投递：已去重，没有第二张凭据。`,
+      noop: `撤回 ${key}：该版次已处理过（${outcome.reason ?? 'noop'}）。`,
+      miss: `撤回 ${key}：底簿中没有对应样票。`,
+      ignored: `撤回 ${key} 的记录无法解析，已忽略。`,
+    };
+    printFeedback(messages[outcome.outcome] ?? `撤回 ${key}：${outcome.outcome}`, outcome.outcome !== 'ignored');
+  }
+  paintAll();
+}
+
+function runPrintReconnect() {
+  const shop = state.printShop;
+  const el = $('print-reconnect-result');
+  if (!shop) return;
+  const verify = shop.reconnectVerify();
+  el.className = `selfcheck-result ${verify.ok ? 'ok' : 'bad'}`;
+  el.textContent = verify.ok
+    ? `核验通过 · 从底簿重建 ${verify.rebuilt.snapshot().tickets.length} 张样票、${verify.rebuilt.vouchersList().length} 张凭据，逐项一致`
+    : '核验失败 · 重建底簿与当前投影不一致';
+}
+
+async function runPrintMatrixSelfCheck() {
+  const btn = $('print-matrix-selfcheck');
+  const el = $('print-matrix-result');
+  btn.disabled = true;
+  el.className = 'selfcheck-result';
+  el.textContent = '严测中：两位作者所有字节切分 × 交错调度…';
+  // Let the "running" label paint before the synchronous exhaustive sweep.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const report = runTwoAuthorMatrix(buildPrintFixture());
+  btn.disabled = false;
+  el.className = `selfcheck-result ${report.ok ? 'ok' : 'bad'}`;
+  el.textContent = report.ok
+    ? `严测通过 · ${report.variants.toLocaleString('en-US')} 变体 = ${report.pairs.toLocaleString('en-US')} 切分对 × ${report.schedules.length} 交错调度 · ${report.failureCount} 失败 · ${report.elapsedMs}ms`
+    : `严测失败 · ${report.failureCount} 个变体不一致`;
+}
+
 async function runSelfCheck() {
   const id = $('recording-select').value || 'palette-tour';
   const result = $('selfcheck-result');
@@ -598,5 +887,7 @@ window.__inkframe = {
     canvas: state.session.canvas,
     tentative: [...state.session.tentative.entries()],
     events: state.session.events,
+    print: state.printShop ? state.printShop.snapshot() : null,
   }),
+  printBook: () => (state.printShop ? state.printShop.bookProjection() : null),
 };

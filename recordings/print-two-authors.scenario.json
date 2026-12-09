@@ -1,0 +1,36 @@
+{
+  "id": "print-two-authors",
+  "title": "双作者湖蓝样票",
+  "note": "两位作者各自把已确认的「湖蓝」色块送样；同名同板号也按作者隔离，迟到的撤回只取消自己那份；正文里的同名词与半个色值都不出单。",
+  "cells": 12,
+  "seed": 20261209,
+  "paperStock": 24,
+  "authors": [
+    { "id": "A", "name": "甲席" },
+    { "id": "B", "name": "乙席" }
+  ],
+  "steps": [
+    { "kind": "propose", "frame": 0, "cell": 3, "name": "湖蓝" },
+    { "kind": "confirm", "frame": 0, "cells": [null, null, null, "湖蓝"] },
+
+    { "kind": "propose", "frame": 1, "cell": 5, "name": "胭脂" },
+    { "kind": "propose", "frame": 1, "cell": 7, "name": "黛蓝" },
+    { "kind": "confirm", "frame": 1, "cells": [null, null, null, "湖蓝", null, "胭脂", null, "黛蓝"] },
+
+    { "kind": "submit", "author": "A", "plate": 3, "edition": 1, "name": "湖蓝", "hex": "#3d7ea6", "rid": "sc-A-s1" },
+    { "kind": "message", "author": "A", "text": "这版湖蓝的调子再沉一点；正文里顺口提到湖蓝，不算送样", "rid": "sc-A-m1" },
+    { "kind": "submit", "author": "A", "plate": 7, "edition": 1, "name": "黛蓝", "hex": "#33577f", "rid": "sc-A-s2" },
+
+    { "kind": "submit", "author": "B", "plate": 3, "edition": 1, "name": "湖蓝", "hex": "#3d7ea6", "rid": "sc-B-s1" },
+    { "kind": "message", "author": "B", "text": "湖蓝这个名字我也给色块起了；我的迟到撤回只撤我自己的版次", "rid": "sc-B-m1" },
+    { "kind": "submit", "author": "B", "plate": 5, "edition": 1, "name": "胭脂", "hex": "#b93657", "rid": "sc-B-s2" },
+
+    { "kind": "print-withdraw", "author": "A", "plate": 3, "edition": 1, "rid": "sc-A-w1" },
+    { "kind": "submit", "author": "A", "plate": 3, "edition": 2, "name": "湖蓝", "hex": "#3d7ea6", "rid": "sc-A-s3" },
+
+    { "kind": "print-withdraw", "author": "B", "plate": 5, "edition": 1, "rid": "sc-B-w1" },
+
+    { "kind": "submit", "author": "B", "plate": 9, "edition": 1, "name": "琉璃黄", "hex": "#e8c1", "rid": "sc-B-s3" },
+    { "kind": "submit", "author": "A", "plate": 10, "edition": 1, "name": "藤紫", "hex": "#7b63a3", "rid": "sc-A-s4" }
+  ]
+}
